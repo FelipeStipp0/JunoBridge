@@ -1,0 +1,8 @@
+{
+	"name": "JunoControl2Ponte",
+	"references": [
+		"UnityEngine.UI",
+		"Unity.TextMeshPro",
+		"Unity.Mathematics"
+	]
+}

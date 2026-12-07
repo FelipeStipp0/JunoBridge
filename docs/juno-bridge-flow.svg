@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="360" viewBox="0 0 1520 360">
+  <rect width="1520" height="360" fill="#ffffff"/>
+  <rect x="24" y="24" width="860" height="312" rx="18" fill="#EEF2F6"/>
+  <text x="52" y="68" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" fill="#5A6A80">Juno: New Origins</text>
+
+  <rect x="56" y="136" width="258" height="100" rx="12" fill="#ffffff" stroke="#1B3358" stroke-width="1.75"/>
+  <text x="185" y="192" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B3358">Vehicle</text>
+
+  <rect x="520" y="136" width="308" height="100" rx="12" fill="#ffffff" stroke="#1B3358" stroke-width="1.75"/>
+  <text x="674" y="192" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B3358">Juno Bridge</text>
+
+  <rect x="1156" y="136" width="320" height="100" rx="12" fill="#ffffff" stroke="#1B3358" stroke-width="1.75"/>
+  <text x="1316" y="192" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B3358">Your program</text>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 Z" fill="#1B3358"/>
+    </marker>
+  </defs>
+
+  <line x1="322" y1="168" x2="508" y2="168" stroke="#1B3358" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <line x1="508" y1="204" x2="322" y2="204" stroke="#1B3358" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <line x1="836" y1="168" x2="1144" y2="168" stroke="#1B3358" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <line x1="1144" y1="204" x2="836" y2="204" stroke="#1B3358" stroke-width="1.75" marker-end="url(#arrow)"/>
+
+  <text x="415" y="152" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#3E4E63">physics step</text>
+  <text x="415" y="230" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#3E4E63">controls</text>
+  <text x="990" y="152" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#3E4E63">Estado, Motores, Tanques, Arquivo</text>
+  <text x="990" y="230" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#3E4E63">Ola, Comando, Mensagem</text>
+</svg>
