@@ -3,7 +3,7 @@ namespace JunoBridge
     using System.Collections.Generic;
     using Assets.Scripts.Craft.Fuel;
     using Assets.Scripts.Craft.Parts.Modifiers;
-    using JunoBridge.Protocolo;
+    using JunoBridge.Protocol;
     using ModApi.Craft;
     using ModApi.Craft.Parts;
 

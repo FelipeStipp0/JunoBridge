@@ -2,7 +2,7 @@ namespace JunoBridge
 {
     using System;
     using System.Collections.Generic;
-    using JunoBridge.Protocolo;
+    using JunoBridge.Protocol;
     using ModApi.Common;
     using ModApi.Craft;
     using ModApi.Craft.Parts;

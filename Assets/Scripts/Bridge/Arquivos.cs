@@ -5,7 +5,7 @@ namespace JunoBridge
     using System.IO;
     using System.IO.Compression;
     using System.Text;
-    using JunoBridge.Protocolo;
+    using JunoBridge.Protocol;
     using ModApi.Craft;
     using ModApi.Flight.Sim;
     using UnityEngine;

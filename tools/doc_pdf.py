@@ -2,7 +2,7 @@
 
 Minimal Markdown (headings, paragraphs, lists, tables with |, ``` blocks, `code`, **bold**) to HTML, then
 headless Chrome prints the PDF. The intermediate HTML stays in build/.
-Usage: python3 ferramentas/doc_pdf.py
+Usage: python3 tools/doc_pdf.py
 """
 
 import html

@@ -8,6 +8,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Assets/Scripts/Protocolo/Pacotes.cs" Link="Pacotes.cs" />
+    <Compile Include="../../Assets/Scripts/Protocol/Pacotes.cs" Link="Pacotes.cs" />
   </ItemGroup>
 </Project>

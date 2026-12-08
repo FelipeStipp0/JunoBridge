@@ -1,4 +1,4 @@
-"""Codec for the JC2P protocol (Juno Bridge), versions 7 to 14, written from Assets/Scripts/Protocolo/Pacotes.cs.
+"""Codec for the JC2P protocol (Juno Bridge), versions 7 to 14, written from Assets/Scripts/Protocol/Pacotes.cs.
 
 Binary little-endian. Strings use the .NET BinaryWriter format: UTF-8 length with a 7-bit prefix (unsigned LEB128),
 then the bytes. A bool is 1 byte (0 or 1).

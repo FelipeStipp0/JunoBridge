@@ -4,7 +4,7 @@ Juno: New Origins (SimpleRockets 2) mod (Unity 2022.3.62f3, SR2 ModTools) that c
 controller over UDP. The mod name in the game is **JunoBridge**.
 Protocol: **JC2P version 14**, port **47700**.
 
-Protocol source of truth: `Assets/Scripts/Protocolo/Pacotes.cs`. Field and type names below are the identifiers used
+Protocol source of truth: `Assets/Scripts/Protocol/Pacotes.cs`. Field and type names below are the identifiers used
 in the code (Portuguese); each table explains them in English.
 
 ## 1. What the bridge does
@@ -536,11 +536,11 @@ while True:
 With another controller running at the same time, both compete for the bridge: it answers the last address that sent
 a valid packet.
 
-Tests (`tests/test_protocolo.py`):
+Tests (`tests/test_protocol.py`):
 
 - round trip of Estado, Motores, Tanques and Comando in several versions, with an encoder written field by field from
   `Pacotes.cs`;
-- check against the real code: `tests/ReferenciaCs` compiles `Pacotes.cs` with .NET and generates packets; the Python
+- check against the real code: `tests/CsReference` compiles `Pacotes.cs` with .NET and generates packets; the Python
   codec decodes the same values and reproduces the same bytes; the other way, `Pacote.LerComando` reads the Python
   Comando with no bytes left over; versions 6 and 15 are rejected. Skipped without the `dotnet` command.
 
@@ -577,5 +577,5 @@ platform's `.sr2-mod` and `.sr2-mod-info`.
 | `Assets/Scripts/Bridge/BicosRcs.cs` | per-nozzle RCS |
 | `Assets/Scripts/Bridge/LeitorDeMotores.cs`, `LeitorDeTanques.cs` | Motores, Tanques, engine limits |
 | `Assets/Scripts/Bridge/DistanciaDeFisica.cs`, `TremorDeCamera.cs`, `Vizzy.cs`, `Converter.cs` | game settings and reference frames |
-| `Assets/Scripts/Protocolo/Pacotes.cs` | protocol |
+| `Assets/Scripts/Protocol/Pacotes.cs` | protocol |
 | `Assets/Editor/Build/BuildCli.cs` | command-line build |

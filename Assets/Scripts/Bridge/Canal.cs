@@ -3,7 +3,7 @@ namespace JunoBridge
     using System;
     using System.Net;
     using System.Net.Sockets;
-    using JunoBridge.Protocolo;
+    using JunoBridge.Protocol;
     using UnityEngine;
 
     /// <summary>

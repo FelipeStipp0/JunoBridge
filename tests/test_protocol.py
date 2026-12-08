@@ -2,7 +2,7 @@
 
 1. Round trip without the game: an encoder for Estado, Motores and Tanques written here, field by field from
    Pacotes.cs, decoded by jc2p.
-2. Check against the real code: tests/ReferenciaCs compiles Assets/Scripts/Protocolo/Pacotes.cs with .NET,
+2. Check against the real code: tests/CsReference compiles Assets/Scripts/Protocol/Pacotes.cs with .NET,
    generates packets, and jc2p must decode the same values and reproduce the same bytes; the other way,
    a Comando encoded by jc2p must be read by Pacote.LerComando with no bytes left over.
    Skipped when the dotnet command is missing.
@@ -164,11 +164,11 @@ class ContraPacotesCs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="jc2p-")
-        projeto = os.path.join(RAIZ, "tests", "ReferenciaCs")
+        projeto = os.path.join(RAIZ, "tests", "CsReference")
         cls.saida = os.path.join(cls.tmp, "bin")
         subprocess.run([DOTNET, "build", projeto, "-c", "Release", "-o", cls.saida, "--nologo", "-v", "q"],
                        check=True, capture_output=True)
-        cls.exe = [DOTNET, os.path.join(cls.saida, "ReferenciaCs.dll")]
+        cls.exe = [DOTNET, os.path.join(cls.saida, "CsReference.dll")]
         cls.pasta = os.path.join(cls.tmp, "pacotes")
         subprocess.run(cls.exe + ["gerar", cls.pasta], check=True)
 

@@ -165,8 +165,8 @@ python3 -m unittest discover -s tests -v
 
 ```
 Assets/Scripts/Mod.cs         mod entry and console commands
-Assets/Scripts/Bridge/         socket, step loop, cameras, RCS, game settings
-Assets/Scripts/Protocolo/     JC2P packets
+Assets/Scripts/Bridge/        socket, step loop, cameras, RCS, game settings
+Assets/Scripts/Protocol/      JC2P packets
 Assets/Editor/Build/          headless build
 docs/BRIDGE.md                full protocol
 docs/examples/                Python codec and client
