@@ -36,6 +36,10 @@ namespace JunoControl2.Ponte
         private float _tempoUltimoComando;
         private const float TempoCorteSemControlador = 3f;   // s without a controller while throttle is ours: cut it
         private uint _ultimoEstagio;
+        // Execute stage requests outside the physics step.
+        private uint _pendingStageRequest;
+        private ICraftScript _pendingStageCraft;
+        private int _pendingStageIndex;
         private bool _aplicando;
         private ICraftScript _craftSemVizzy;
         private ICraftScript _craftDestruido;
@@ -433,10 +437,15 @@ namespace JunoControl2.Ponte
             }
             else _bicos.Soltar();
 
-            if (c.PedidoEstagio > _ultimoEstagio)
+            if (c.PedidoEstagio > _ultimoEstagio && _pendingStageRequest == 0)
             {
-                _ultimoEstagio = c.PedidoEstagio;
-                craft.CraftScript.ActiveCommandPod?.ActivateStage();
+                var pod = craft.CraftScript.ActiveCommandPod;
+                if (pod != null)
+                {
+                    _pendingStageRequest = c.PedidoEstagio;
+                    _pendingStageCraft = craft.CraftScript;
+                    _pendingStageIndex = pod.CurrentStage;
+                }
             }
 
             // Per-part activation: left pending for FlightUpdate, outside the physics step (same as the game's stage key).
@@ -484,6 +493,38 @@ namespace JunoControl2.Ponte
             try { Tremor.Aplicar(frame.FlightScene.CraftNode?.CraftScript?.FlightData); }
             catch (Exception ex) { Debug.LogException(ex); }
 
+            // Run native staging outside the physics step, before per-part activation.
+            if (_pendingStageRequest != 0)
+            {
+                var request = _pendingStageRequest;
+                var expectedCraft = _pendingStageCraft;
+                var expectedStage = _pendingStageIndex;
+                _pendingStageRequest = 0;
+                _pendingStageCraft = null;
+                var currentCraft = frame.FlightScene.CraftNode;
+                try
+                {
+                    var pod = currentCraft?.CraftScript?.ActiveCommandPod;
+                    if (_comando == null || !ReferenceEquals(currentCraft?.CraftScript, expectedCraft)
+                        || pod == null || pod.CurrentStage != expectedStage)
+                    {
+                        Soltar(ReferenceEquals(currentCraft?.CraftScript, expectedCraft) ? currentCraft : null,
+                            "Bridge: pending staging cancelled; controller, craft or stage changed.");
+                    }
+                    else
+                    {
+                        pod.ActivateStage();
+                        // Acknowledge only after the native call returns.
+                        _ultimoEstagio = request;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                    Soltar(currentCraft, "Bridge: deferred staging failed: " + ex.Message);
+                }
+            }
+
             if (_acionarPendente == null) return;
             var ids = _acionarPendente;
             _acionarPendente = null;
@@ -518,6 +559,8 @@ namespace JunoControl2.Ponte
             controles.Throttle = 0;
             ZerarOffsets(controles);
             _leitor.RestaurarTodos();
+            _pendingStageRequest = 0;
+            _pendingStageCraft = null;
             _comando = null;
             _aplicando = false;
             _estado.AtrasoComando = -1;
@@ -537,6 +580,8 @@ namespace JunoControl2.Ponte
 
         private void Soltar(ICraftNode craft, string motivo)
         {
+            _pendingStageRequest = 0;
+            _pendingStageCraft = null;
             _distanciaPedida = -1;   // with no controller, physics distance returns to the player's value
             _bicos.Soltar();
             if (craft != null) ZerarOffsets(craft.Controls);
