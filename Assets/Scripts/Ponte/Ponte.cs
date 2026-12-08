@@ -37,9 +37,9 @@ namespace JunoControl2.Ponte
         private const float TempoCorteSemControlador = 3f;   // s without a controller while throttle is ours: cut it
         private uint _ultimoEstagio;
         // Execute stage requests outside the physics step.
-        private uint _pendingStageRequest;
-        private ICraftScript _pendingStageCraft;
-        private int _pendingStageIndex;
+        private uint _estagioPendente;
+        private ICraftScript _craftDoEstagio;
+        private int _indiceEstagio;
         private bool _aplicando;
         private ICraftScript _craftSemVizzy;
         private ICraftScript _craftDestruido;
@@ -437,14 +437,14 @@ namespace JunoControl2.Ponte
             }
             else _bicos.Soltar();
 
-            if (c.PedidoEstagio > _ultimoEstagio && _pendingStageRequest == 0)
+            if (c.PedidoEstagio > _ultimoEstagio && _estagioPendente == 0)
             {
                 var pod = craft.CraftScript.ActiveCommandPod;
                 if (pod != null)
                 {
-                    _pendingStageRequest = c.PedidoEstagio;
-                    _pendingStageCraft = craft.CraftScript;
-                    _pendingStageIndex = pod.CurrentStage;
+                    _estagioPendente = c.PedidoEstagio;
+                    _craftDoEstagio = craft.CraftScript;
+                    _indiceEstagio = pod.CurrentStage;
                 }
             }
 
@@ -494,32 +494,37 @@ namespace JunoControl2.Ponte
             catch (Exception ex) { Debug.LogException(ex); }
 
             // Run native staging outside the physics step, before per-part activation.
-            if (_pendingStageRequest != 0)
+            if (_estagioPendente != 0)
             {
-                var request = _pendingStageRequest;
-                var expectedCraft = _pendingStageCraft;
-                var expectedStage = _pendingStageIndex;
-                _pendingStageRequest = 0;
-                _pendingStageCraft = null;
+                var request = _estagioPendente;
+                var expectedCraft = _craftDoEstagio;
+                var expectedStage = _indiceEstagio;
+                _estagioPendente = 0;
+                _craftDoEstagio = null;
                 var currentCraft = frame.FlightScene.CraftNode;
                 try
                 {
                     var pod = currentCraft?.CraftScript?.ActiveCommandPod;
-                    if (_comando == null || !ReferenceEquals(currentCraft?.CraftScript, expectedCraft)
-                        || pod == null || pod.CurrentStage != expectedStage)
+                    if (_comando != null && ReferenceEquals(currentCraft?.CraftScript, expectedCraft) && pod != null)
                     {
-                        Soltar(ReferenceEquals(currentCraft?.CraftScript, expectedCraft) ? currentCraft : null,
-                            "Bridge: pending staging cancelled; controller, craft or stage changed.");
-                    }
-                    else
-                    {
-                        pod.ActivateStage();
-                        // Acknowledge only after the native call returns.
-                        _ultimoEstagio = request;
+                        if (pod.CurrentStage != expectedStage)
+                        {
+                            // The stage has already changed; consume the request to avoid staging twice.
+                            _ultimoEstagio = request;
+                            Debug.Log("Juno Bridge: staging request " + request + " already served; stage changed.");
+                        }
+                        else
+                        {
+                            pod.ActivateStage();
+                            // Acknowledge after the native call returns.
+                            _ultimoEstagio = request;
+                        }
                     }
                 }
                 catch (Exception ex)
                 {
+                    // Native staging may have partially succeeded before throwing; never retry this request.
+                    _ultimoEstagio = request;
                     Debug.LogException(ex);
                     Soltar(currentCraft, "Bridge: deferred staging failed: " + ex.Message);
                 }
@@ -559,8 +564,8 @@ namespace JunoControl2.Ponte
             controles.Throttle = 0;
             ZerarOffsets(controles);
             _leitor.RestaurarTodos();
-            _pendingStageRequest = 0;
-            _pendingStageCraft = null;
+            _estagioPendente = 0;
+            _craftDoEstagio = null;
             _comando = null;
             _aplicando = false;
             _estado.AtrasoComando = -1;
@@ -580,8 +585,8 @@ namespace JunoControl2.Ponte
 
         private void Soltar(ICraftNode craft, string motivo)
         {
-            _pendingStageRequest = 0;
-            _pendingStageCraft = null;
+            _estagioPendente = 0;
+            _craftDoEstagio = null;
             _distanciaPedida = -1;   // with no controller, physics distance returns to the player's value
             _bicos.Soltar();
             if (craft != null) ZerarOffsets(craft.Controls);
