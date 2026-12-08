@@ -8,7 +8,7 @@ The protocol is **JC2P v14**, on UDP port **47700**. Windows and macOS.
 The latest build is on the [releases page](https://github.com/FelipeStipp0/JunoBridge/releases/latest).
 Field-by-field tables are in [`docs/BRIDGE.md`](docs/BRIDGE.md) and in the PDF shipped with the release.
 
-The name in this repository is Juno Bridge. The file the game loads is still `JunoControl2Ponte.sr2-mod`, and that is the name on the mods screen. Packet names such as `Estado` and `Comando` are Portuguese and are part of the API.
+The mod is **JunoBridge** on the mods screen, loaded from `JunoBridge.sr2-mod`. Packet names such as `Estado` and `Comando` are Portuguese and are part of the API.
 
 ## What it sends and what it accepts
 
@@ -30,19 +30,20 @@ If your program goes quiet, the mod releases attitude and engine limits after 8 
 ## Install
 
 1. Download the build for your OS from the [latest release](https://github.com/FelipeStipp0/JunoBridge/releases/latest).
-2. Name the file `JunoControl2Ponte.sr2-mod` and put it in the mods folder.
+2. Name the file `JunoBridge.sr2-mod` and put it in the mods folder.
 
    | OS | Mods folder |
    |---|---|
    | Windows | `%USERPROFILE%\AppData\LocalLow\Jundroo\SimpleRockets 2\Mods` |
    | macOS | `~/Library/Application Support/com.jundroo.SimpleRockets2/Mods` |
 
-3. Enable **JunoControl2Ponte** on the mods screen and restart when the game asks.
+3. Enable **JunoBridge** on the mods screen and restart when the game asks.
+   Coming from 1.1 or earlier, delete `JunoControl2Ponte.sr2-mod` from the mods folder. The old `config.json` is copied to the new folder on first launch.
 4. In flight, open the dev console and run `jc_bridge`. It prints the port, the networks that are accepted, and the connected program.
 
 ## Configuration
 
-On first launch the mod writes `(game data)/UserData/JunoControl2Ponte/config.json`:
+On first launch the mod writes `(game data)/UserData/JunoBridge/config.json`:
 
 ```json
 {
@@ -148,12 +149,12 @@ These go out as Mensagem packets. Your program decides what they mean.
 
 Building needs Unity **2022.3.62f3** with the SR2 ModTools imported. The macOS build also needs the Mac Build Support module.
 
-Copy `Assets/JunoControl2Ponte.asmdef`, `Assets/Scripts` and `Assets/Editor/Build` into the Unity project, then:
+Copy `Assets/JunoBridge.asmdef`, `Assets/Scripts` and `Assets/Editor/Build` into the Unity project, then:
 
 ```bash
 Unity -batchmode -nographics -projectPath <project> \
-      -executeMethod JunoControl2Ponte.Build.BuildCli.Build \
-      -modOut <out>/JunoControl2Ponte.sr2-mod -modPlatform Windows -logFile build.log
+      -executeMethod JunoBridge.Build.BuildCli.Build \
+      -modOut <out>/JunoBridge.sr2-mod -modPlatform Windows -logFile build.log
 ```
 
 The Python codec is checked byte for byte against `Pacotes.cs`, both directions, versions 7 to 14:
@@ -164,7 +165,7 @@ python3 -m unittest discover -s tests -v
 
 ```
 Assets/Scripts/Mod.cs         mod entry and console commands
-Assets/Scripts/Ponte/         socket, step loop, cameras, RCS, game settings
+Assets/Scripts/Bridge/         socket, step loop, cameras, RCS, game settings
 Assets/Scripts/Protocolo/     JC2P packets
 Assets/Editor/Build/          headless build
 docs/BRIDGE.md                full protocol

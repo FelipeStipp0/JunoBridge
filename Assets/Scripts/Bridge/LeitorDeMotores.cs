@@ -1,9 +1,9 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using System.Collections.Generic;
     using System.Reflection;
     using Assets.Scripts.Craft.Parts.Modifiers.Propulsion;
-    using JunoControl2.Protocolo;
+    using JunoBridge.Protocolo;
     using ModApi.Craft;
     using UnityEngine;
 

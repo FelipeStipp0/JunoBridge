@@ -1,9 +1,9 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using System;
     using System.Net;
     using System.Net.Sockets;
-    using JunoControl2.Protocolo;
+    using JunoBridge.Protocolo;
     using UnityEngine;
 
     /// <summary>
@@ -92,7 +92,7 @@ namespace JunoControl2.Ponte
 
         /// <summary>
         /// 127.0.0.0/8, 100.64.0.0/10 (the Tailscale range) or one of the networks in the mod's config.json (default:
-        /// none; see ConfigDaPonte). Any other source is ignored.
+        /// none; see BridgeConfig). Any other source is ignored.
         /// </summary>
         public static bool OrigemPermitida(IPAddress endereco)
         {
@@ -101,7 +101,7 @@ namespace JunoControl2.Ponte
             if (endereco.AddressFamily != AddressFamily.InterNetwork) return false;
             byte[] b = endereco.GetAddressBytes();
             if (b[0] == 100 && (b[1] & 0xC0) == 64) return true;
-            var redes = ConfigDaPonte.Atual?.networks;
+            var redes = BridgeConfig.Atual?.networks;
             if (redes != null) foreach (var r in redes) if (NaRede(b, r)) return true;
             return false;
         }

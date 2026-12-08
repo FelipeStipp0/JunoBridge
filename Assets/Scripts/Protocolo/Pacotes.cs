@@ -1,4 +1,4 @@
-namespace JunoControl2.Protocolo
+namespace JunoBridge.Protocolo
 {
     using System;
     using System.Collections.Generic;

@@ -1,7 +1,7 @@
 # Juno Bridge
 
 Juno: New Origins (SimpleRockets 2) mod (Unity 2022.3.62f3, SR2 ModTools) that connects a flight to an external
-controller over UDP. The project is called Juno Bridge. The mod name in the game is **JunoControl2Ponte**.
+controller over UDP. The mod name in the game is **JunoBridge**.
 Protocol: **JC2P version 14**, port **47700**.
 
 Protocol source of truth: `Assets/Scripts/Protocolo/Pacotes.cs`. Field and type names below are the identifiers used
@@ -33,8 +33,8 @@ Release files (one per platform; SR2 mods are platform specific):
 
 | OS | Files |
 |---|---|
-| Windows | `Release/Windows/JunoControl2Ponte.sr2-mod`, `JunoControl2Ponte.sr2-mod-info` |
-| macOS | `Release/macOS/JunoControl2Ponte.sr2-mod`, `JunoControl2Ponte.sr2-mod-info` |
+| Windows | `Release/Windows/JunoBridge.sr2-mod`, `JunoBridge.sr2-mod-info` |
+| macOS | `Release/macOS/JunoBridge.sr2-mod`, `JunoBridge.sr2-mod-info` |
 
 Game mods folder:
 
@@ -45,22 +45,26 @@ Game mods folder:
 
 1. Close the game.
 2. Copy both files for your OS into the mods folder.
-3. Open the game, enable **JunoControl2Ponte** in the mods screen and restart when asked.
-4. In the game console, `jc_bridge` shows the port, the accepted sources and the connected controller. `jc_ponte` still does the same.
+3. Open the game, enable **JunoBridge** in the mods screen and restart when asked.
+4. In the game console, `jc_bridge` shows the port, the accepted sources and the connected controller.
+5. Upgrading from 1.1 or earlier (mod `JunoControl2Ponte`): delete `JunoControl2Ponte.sr2-mod` and
+   `JunoControl2Ponte.sr2-mod-info` from the mods folder.
 
 ## 4. Configuration
 
-File: `(game data)/UserData/JunoControl2Ponte/config.json`
+File: `(game data)/UserData/JunoBridge/config.json`
 
 | OS | Full path |
 |---|---|
-| Windows | `%USERPROFILE%\AppData\LocalLow\Jundroo\SimpleRockets 2\UserData\JunoControl2Ponte\config.json` |
-| macOS | `~/Library/Application Support/com.jundroo.SimpleRockets2/UserData/JunoControl2Ponte/config.json` |
+| Windows | `%USERPROFILE%\AppData\LocalLow\Jundroo\SimpleRockets 2\UserData\JunoBridge\config.json` |
+| macOS | `~/Library/Application Support/com.jundroo.SimpleRockets2/UserData/JunoBridge/config.json` |
 
+- Releases up to 1.1 used `UserData/JunoControl2Ponte/config.json`. If the new file does not exist and the old one
+  does, the bridge copies it on load.
 - Read once, when the mod loads. Changes apply the next time the game starts.
 - Missing file: the bridge uses the default and writes the file with it, as a template.
 - Unreadable file: the bridge uses the default, writes the cause to `Player.log` and shows it in the first flight
-  scene. `jc_bridge` shows the cause as well (`jc_ponte` does the same).
+  scene. `jc_bridge` shows the cause as well.
 - Single field:
 
 | Field | Type | Default | Use |
@@ -108,7 +112,7 @@ Packets from any other source are silently dropped before the header is read.
 | `jc_maxg G` | Request: `maxg G` |
 | `jc_rate DEG_S` | Request: `rate DEG_S` |
 
-The previous commands still work and still send the previous words: `jc_ponte`, `jc_orbita` (`orbita`), `jc_orbita_sul`
+The previous commands still work and still send the previous words: `jc_orbita` (`orbita`), `jc_orbita_sul`
 (`orbita_sul`), `jc_abortar` (`abortar`), `jc_taxa` (`taxa`).
 
 Requests are sent as a Mensagem of type Pedido, numbers with a decimal point (invariant culture). The controller
@@ -549,15 +553,15 @@ python3 -m unittest discover -s tests -v
 Requirements: Unity 2022.3.62f3 and the SR2 ModTools imported into a Unity project (SR2 mods are platform specific;
 the macOS build needs the Mac Build Support module).
 
-1. Copy `Assets/JunoControl2Ponte.asmdef`, `Assets/Scripts` and `Assets/Editor/Build` into the project.
+1. Copy `Assets/JunoBridge.asmdef`, `Assets/Scripts` and `Assets/Editor/Build` into the project.
 2. Build from the ModTools menu or from the command line:
 
 ```
-Unity -batchmode -nographics -projectPath <project> -executeMethod JunoControl2Ponte.Build.BuildCli.Build \
-      -modOut <out>/JunoControl2Ponte.sr2-mod -modPlatform Windows|MacOS -logFile <log>
+Unity -batchmode -nographics -projectPath <project> -executeMethod JunoBridge.Build.BuildCli.Build \
+      -modOut <out>/JunoBridge.sr2-mod -modPlatform Windows|MacOS -logFile <log>
 ```
 
-`BuildCli.Build` sets up the `ModData` (name, author, version and the `JunoControl2Ponte.dll`) and produces the
+`BuildCli.Build` sets up the `ModData` (name, author, version and the `JunoBridge.dll`) and produces the
 platform's `.sr2-mod` and `.sr2-mod-info`.
 
 ## 10. Layout
@@ -565,13 +569,13 @@ platform's `.sr2-mod` and `.sr2-mod-info`.
 | Path | Content |
 |---|---|
 | `Assets/Scripts/Mod.cs` | mod entry point, console commands |
-| `Assets/Scripts/Ponte/ConfigDaPonte.cs` | config.json |
-| `Assets/Scripts/Ponte/Canal.cs` | UDP socket, port, accepted sources |
-| `Assets/Scripts/Ponte/Ponte.cs` | per-step loop: receive, apply Comando, publish Estado |
-| `Assets/Scripts/Ponte/Arquivos.cs` | file queue and the content of each file |
-| `Assets/Scripts/Ponte/CamerasDaPonte.cs` | requested camera |
-| `Assets/Scripts/Ponte/BicosRcs.cs` | per-nozzle RCS |
-| `Assets/Scripts/Ponte/LeitorDeMotores.cs`, `LeitorDeTanques.cs` | Motores, Tanques, engine limits |
-| `Assets/Scripts/Ponte/DistanciaDeFisica.cs`, `TremorDeCamera.cs`, `Vizzy.cs`, `Converter.cs` | game settings and reference frames |
+| `Assets/Scripts/Bridge/BridgeConfig.cs` | config.json |
+| `Assets/Scripts/Bridge/Canal.cs` | UDP socket, port, accepted sources |
+| `Assets/Scripts/Bridge/Bridge.cs` | per-step loop: receive, apply Comando, publish Estado |
+| `Assets/Scripts/Bridge/Arquivos.cs` | file queue and the content of each file |
+| `Assets/Scripts/Bridge/BridgeCameras.cs` | requested camera |
+| `Assets/Scripts/Bridge/BicosRcs.cs` | per-nozzle RCS |
+| `Assets/Scripts/Bridge/LeitorDeMotores.cs`, `LeitorDeTanques.cs` | Motores, Tanques, engine limits |
+| `Assets/Scripts/Bridge/DistanciaDeFisica.cs`, `TremorDeCamera.cs`, `Vizzy.cs`, `Converter.cs` | game settings and reference frames |
 | `Assets/Scripts/Protocolo/Pacotes.cs` | protocol |
 | `Assets/Editor/Build/BuildCli.cs` | command-line build |

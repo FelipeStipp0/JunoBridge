@@ -1,11 +1,11 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using System;
     using System.Collections.Generic;
     using System.IO;
     using System.IO.Compression;
     using System.Text;
-    using JunoControl2.Protocolo;
+    using JunoBridge.Protocolo;
     using ModApi.Craft;
     using ModApi.Flight.Sim;
     using UnityEngine;
@@ -173,7 +173,7 @@ namespace JunoControl2.Ponte
         /// and current thrust in real N (the game uses scaled N), nozzle throttle (what the game computed from the
         /// inputs), position and the part's "up" axis in center-of-mass axes (a simple jet leaves along −up).
         /// </summary>
-        public void EnviarRcs(ICraftScript craft, Func<int, float> aplicadoPelaPonte = null)
+        public void EnviarRcs(ICraftScript craft, Func<int, float> aplicadoPorNos = null)
         {
             var bicos = new List<Assets.Scripts.Craft.Parts.Modifiers.ReactionControlNozzleScript>();
             craft.GetComponentsInCraft(bicos);
@@ -189,7 +189,7 @@ namespace JunoControl2.Ponte
                     w.Write(ok ? ps.Data.Id : -1);
                     w.Write(b.Data.MultiDirection);
                     w.Write(b.IsActive);
-                    float nosso = ok && aplicadoPelaPonte != null ? aplicadoPelaPonte(ps.Data.Id) : 0f;
+                    float nosso = ok && aplicadoPorNos != null ? aplicadoPorNos(ps.Data.Id) : 0f;
                     w.Write(b.Data.Power / ModApi.Constants.MassScale);
                     w.Write(Math.Max(b.CurrentThrust, nosso * b.Data.Power) / ModApi.Constants.MassScale);
                     w.Write(Math.Max(b.RcnThrottle, nosso));
@@ -254,7 +254,7 @@ namespace JunoControl2.Ponte
         public void EnviarCraft(ICraftScript craft)
         {
             Transform cg = craft.CenterOfMass;
-            var referencia = new GameObject("JunoControl2_ReferenciaCraft");
+            var referencia = new GameObject("JunoBridge_ReferenciaCraft");
             try
             {
                 referencia.transform.SetPositionAndRotation(craft.Transform.position, Quaternion.LookRotation(-cg.up, cg.forward));

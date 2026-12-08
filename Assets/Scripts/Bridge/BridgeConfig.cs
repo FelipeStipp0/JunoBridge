@@ -1,4 +1,4 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using System;
     using System.IO;
@@ -6,12 +6,12 @@ namespace JunoControl2.Ponte
     using UnityEngine;
 
     /// <summary>
-    /// (game data)/UserData/JunoControl2Ponte/config.json. Read once, when the mod loads.
+    /// (game data)/UserData/JunoBridge/config.json. Read once, when the mod loads.
     /// Missing file: the bridge uses the default and writes the file with it, as a template.
     /// Unreadable file: the bridge uses the default and shows the cause in the first flight scene.
     /// </summary>
     [Serializable]
-    public class ConfigDaPonte
+    public class BridgeConfig
     {
         /// <summary>
         /// IPv4 networks ("a.b.c.d/n"), besides loopback and the Tailscale range (100.64.0.0/10), from which the
@@ -26,23 +26,31 @@ namespace JunoControl2.Ponte
             public string[] redes = new string[0];
         }
 
-        public static string Pasta => Path.Combine(Application.persistentDataPath, "UserData", "JunoControl2Ponte");
+        public static string Pasta => Path.Combine(Application.persistentDataPath, "UserData", "JunoBridge");
 
         public static string Arquivo => Path.Combine(Pasta, "config.json");
 
-        public static ConfigDaPonte Atual { get; private set; }
+        /// <summary>Config file written by releases up to 1.1, before the mod was renamed.</summary>
+        private static string ArquivoAntigo => Path.Combine(Application.persistentDataPath, "UserData", "JunoControl2Ponte", "config.json");
+
+        public static BridgeConfig Atual { get; private set; }
 
         /// <summary>Cause of the last read failure; empty if it read the file or used the default without error.</summary>
         public static string Erro { get; private set; } = "";
 
         private static string _pendente;
 
-        public static ConfigDaPonte Garantir()
+        public static BridgeConfig Garantir()
         {
             if (Atual != null) return Atual;
-            var c = new ConfigDaPonte();
+            var c = new BridgeConfig();
             try
             {
+                if (!File.Exists(Arquivo) && File.Exists(ArquivoAntigo))
+                {
+                    Directory.CreateDirectory(Pasta);
+                    File.Copy(ArquivoAntigo, Arquivo);
+                }
                 if (File.Exists(Arquivo))
                 {
                     string texto = File.ReadAllText(Arquivo);
@@ -61,7 +69,7 @@ namespace JunoControl2.Ponte
             }
             catch (Exception ex)
             {
-                c = new ConfigDaPonte();
+                c = new BridgeConfig();
                 Erro = Arquivo + ": " + ex.GetType().Name + ": " + ex.Message;
                 _pendente = "Juno Bridge: config.json was not read, using defaults. " + Erro;
                 Debug.LogWarning(_pendente);

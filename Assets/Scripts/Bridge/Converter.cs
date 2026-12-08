@@ -1,4 +1,4 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using UnityEngine;
 

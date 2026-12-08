@@ -1,4 +1,4 @@
-"""Builds Release/JunoControl2Ponte-documentation.pdf from docs/BRIDGE.md.
+"""Builds Release/JunoBridge-documentation.pdf from docs/BRIDGE.md.
 
 Minimal Markdown (headings, paragraphs, lists, tables with |, ``` blocks, `code`, **bold**) to HTML, then
 headless Chrome prints the PDF. The intermediate HTML stays in build/.
@@ -15,7 +15,7 @@ import tempfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORIGEM = os.path.join(RAIZ, "docs", "BRIDGE.md")
 HTML = os.path.join(RAIZ, "build", "BRIDGE.html")
-PDF = os.path.join(RAIZ, "Release", "JunoControl2Ponte-documentation.pdf")
+PDF = os.path.join(RAIZ, "Release", "JunoBridge-documentation.pdf")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 CSS = """

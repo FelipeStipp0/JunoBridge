@@ -1,4 +1,4 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using System.Collections.Generic;
     using System.Text;
@@ -16,7 +16,7 @@ namespace JunoControl2.Ponte
     /// every vehicle in the scene and registered here. A part that no longer exists (a destroyed stage): it tries
     /// for 2 s and gives up. Each failed search writes every camera in the scene to Player.log (id, vehicle, registered).
     /// </summary>
-    public class CamerasDaPonte
+    public class BridgeCameras
     {
         private int _aplicada;
         private int _pendente;

@@ -1,5 +1,5 @@
 {
-    "name": "JunoControl2Ponte.Build.Editor",
+    "name": "JunoBridge.Build.Editor",
     "includePlatforms": ["Editor"],
     "autoReferenced": false
 }

@@ -4,9 +4,9 @@
 // reflection so the editor does not need a compiled reference to the ModTools editor DLLs.
 //
 // Usage:
-//   Unity.exe -batchmode -nographics -projectPath <proj> -executeMethod JunoControl2Ponte.Build.BuildCli.Build
+//   Unity.exe -batchmode -nographics -projectPath <proj> -executeMethod JunoBridge.Build.BuildCli.Build
 //             -modOut <file.sr2-mod> [-modPlatform Windows|MacOS|Standalone] -logFile <log>
-namespace JunoControl2Ponte.Build
+namespace JunoBridge.Build
 {
     using System;
     using System.IO;
@@ -17,7 +17,7 @@ namespace JunoControl2Ponte.Build
 
     public static class BuildCli
     {
-        private const string ModName = "JunoControl2Ponte";
+        private const string ModName = "JunoBridge";
         private const string ModAuthor = "Stipp";
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
 
@@ -103,7 +103,7 @@ namespace JunoControl2Ponte.Build
             SetString(so, "_author", ModAuthor);
             SetString(so, "_description", "UDP telemetry and command bridge for an external controller (JC2P v14).");
             SetInt(so, "_versionMajor", 1);
-            SetInt(so, "_versionMinor", 1);
+            SetInt(so, "_versionMinor", 2);
             // The bridge DLL only.
             var asm = so.FindProperty("_assemblies") ?? throw new Exception("ModData field not found: _assemblies");
             asm.arraySize = 1;

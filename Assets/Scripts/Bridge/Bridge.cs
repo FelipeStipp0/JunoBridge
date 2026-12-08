@@ -1,8 +1,8 @@
-namespace JunoControl2.Ponte
+namespace JunoBridge
 {
     using System;
     using System.Collections.Generic;
-    using JunoControl2.Protocolo;
+    using JunoBridge.Protocolo;
     using ModApi.Common;
     using ModApi.Craft;
     using ModApi.Craft.Parts;
@@ -15,7 +15,7 @@ namespace JunoControl2.Ponte
     /// On every physics step it publishes the player craft's state and applies the controller's latest command.
     /// It makes no flight decisions. If the controller stops answering, it releases attitude and limits and says so.
     /// </summary>
-    public class Ponte : MonoBehaviour, IFlightFixedUpdate, IFlightUpdate
+    public class Bridge : MonoBehaviour, IFlightFixedUpdate, IFlightUpdate
     {
         private const int PassosSemComandoMaximo = 8;        // ~160 ms at 50 Hz
         private const int IntervaloMotores = 25;             // steps
@@ -29,7 +29,7 @@ namespace JunoControl2.Ponte
         private uint _seq;
         private int _passosSemComando;
         private float _ultimoComandoReal;
-        private bool _warpDaPonte;
+        private bool _warpNosso;
         private float _ultimaPublicacaoPausa;
         private uint _seqLiberado;            // commands with SeqEstado up to this value arrived late: dropped
         private bool _throttleNosso;          // the current throttle was set by the controller
@@ -57,9 +57,9 @@ namespace JunoControl2.Ponte
         private int _distanciaPedida;                        // requested physics distance (km; -1 = the player's value)
         private readonly DistanciaDeFisica Fisica = new DistanciaDeFisica();
         private readonly TremorDeCamera Tremor = new TremorDeCamera();
-        private readonly CamerasDaPonte Cameras = new CamerasDaPonte();
+        private readonly BridgeCameras Cameras = new BridgeCameras();
 
-        public static Ponte Atual { get; private set; }
+        public static Bridge Atual { get; private set; }
 
         public bool StartMethodCalled { get; set; }
 
@@ -68,7 +68,7 @@ namespace JunoControl2.Ponte
             Canal.Abrir();
             var cena = Game.Instance.FlightScene;
             if (cena == null || Atual != null) return;
-            Atual = cena.GameObject.AddComponent<Ponte>();
+            Atual = cena.GameObject.AddComponent<Bridge>();
             Game.Loop.Register(Atual);
         }
 
@@ -80,9 +80,9 @@ namespace JunoControl2.Ponte
                 : string.Format("controller {0}, last packet {1:F1} s ago", Canal.Cliente, Time.realtimeSinceStartup - Canal.UltimoContato);
             string voo = Atual == null ? "not in flight" : (Atual._aplicando ? "external command active, lag " + Atual._estado.AtrasoComando + " step(s)" : "external command inactive");
             string erro = string.IsNullOrEmpty(Canal.Erro) ? "" : ", last error: " + Canal.Erro;
-            var redes = ConfigDaPonte.Atual?.networks;
+            var redes = BridgeConfig.Atual?.networks;
             string origens = "loopback, Tailscale" + (redes != null && redes.Length > 0 ? ", " + string.Join(", ", redes) : "");
-            string config = string.IsNullOrEmpty(ConfigDaPonte.Erro) ? "" : "; config: " + ConfigDaPonte.Erro;
+            string config = string.IsNullOrEmpty(BridgeConfig.Erro) ? "" : "; config: " + BridgeConfig.Erro;
             return string.Format("Bridge port {0} ({1}): {2}; {3}{4}{5}.", Canal.Porta, origens, cliente, voo, erro, config);
         }
 
@@ -223,7 +223,7 @@ namespace JunoControl2.Ponte
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                Soltar(craft: frame.FlightScene.CraftNode, motivo: "Ponte: " + ex.GetType().Name + ": " + ex.Message);
+                Soltar(craft: frame.FlightScene.CraftNode, motivo: "Bridge: " + ex.GetType().Name + ": " + ex.Message);
             }
         }
 
@@ -480,7 +480,7 @@ namespace JunoControl2.Ponte
                     Receber();
                     if (_comando != null && _comando.Warp > 0) AplicarWarp(_comando.Warp);
                     // Only warp the bridge itself turned on: a player's manual warp with no controller is left as it is.
-                    if (_warpDaPonte && Time.realtimeSinceStartup - _ultimoComandoReal > 1f) { AplicarWarp(1); _falhaWarp = "no controller command for 1 s: back to real time"; }
+                    if (_warpNosso && Time.realtimeSinceStartup - _ultimoComandoReal > 1f) { AplicarWarp(1); _falhaWarp = "no controller command for 1 s: back to real time"; }
                     Publicar(frame.FlightScene.CraftNode, frame);
                 }
             }
@@ -641,7 +641,7 @@ namespace JunoControl2.Ponte
                 tempo.SetMode(alvo);
                 _falhaWarp = "";
                 int k = 0;
-                foreach (var modo in tempo.Modes) { if (k++ == alvo) { _warpDaPonte = modo.WarpMode; break; } }
+                foreach (var modo in tempo.Modes) { if (k++ == alvo) { _warpNosso = modo.WarpMode; break; } }
             }
             else _falhaWarp = motivo ?? "";
         }

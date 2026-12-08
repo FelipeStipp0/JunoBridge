@@ -8,7 +8,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using JunoControl2.Protocolo;
+using JunoBridge.Protocolo;
 
 static class Programa
 {

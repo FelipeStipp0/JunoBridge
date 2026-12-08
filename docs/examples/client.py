@@ -24,7 +24,7 @@ def main():
     ap.add_argument("--segundos", type=float, default=0, help="0 = until Ctrl+C")
     a = ap.parse_args()
 
-    ponte = (a.host, a.porta)
+    bridge = (a.host, a.porta)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.settimeout(0.2)
     remontador = jc2p.Remontador()
@@ -34,7 +34,7 @@ def main():
         agora = time.monotonic()
         # No Estado for 2 s: announce the address again (the game may have restarted or left the flight).
         if agora - ultimo_estado > 2 and agora - ultimo_ola >= 1:
-            s.sendto(jc2p.ola(), ponte)
+            s.sendto(jc2p.ola(), bridge)
             ultimo_ola = agora
         try:
             dados, _ = s.recvfrom(65535)
