@@ -245,7 +245,7 @@ Reference frames:
 | 28 | AtmosferaAltura | f64 | m, atmosphere height; 0 without a physical atmosphere | 7 |
 | 29 | PlanetaRotacao | f64 | rad/s, planet rotation rate | 7 |
 | 30 | AtrasoComando | i32 | steps between the state used by the active Comando and the last published one; −1 without a command | 7 |
-| 31 | UltimoEstagioAplicado | u32 | last `PedidoEstagio` executed | 7 |
+| 31 | UltimoEstagioAplicado | u32 | last `PedidoEstagio` consumed; echoed after deferred staging in FlightUpdate (see 7.6) | 7 |
 | 32 | UltimoLoteAplicado | u32 | last `LoteAtivacao` accepted | 7 |
 | 33 | Latitude | f64 | degrees, game convention (`GetSurfaceCoordinates`) | 7 |
 | 34 | Longitude | f64 | degrees | 7 |
@@ -439,8 +439,15 @@ use. An engine that leaves the list gets its original back. Release, Destruir an
 
 ### 7.6 Staging and batch activation
 
-- `PedidoEstagio`: when it goes above the last applied value, the bridge calls the active pod's `ActivateStage()`
-  **once** (a jump of 2 in the counter still stages once) and echoes the value in `UltimoEstagioAplicado`.
+- `PedidoEstagio`: when it goes above the last applied value, the bridge queues one request and calls the active
+  pod's `ActivateStage()` **once** in `FlightUpdate`, outside the physics step (a jump of 2 in the counter still
+  stages once). The echo in `UltimoEstagioAplicado` is deferred until execution, so it can lag by one frame and is
+  visible in the next state publication. If the craft changes, the pending request is discarded without releasing
+  control or advancing the counter; a subsequent command can queue it again. If the stage has already changed,
+  the request is acknowledged without staging again. If `ActivateStage()` throws, the request is also acknowledged
+  before releasing control to prevent a duplicate stage after partial execution. The echo therefore confirms that
+  the request was consumed, not necessarily that physical separation succeeded. A request queued just before a pause
+  can still execute in `FlightUpdate` while paused, as with batch activation.
 - `LoteAtivacao`: when it goes above the last value, the Ativar list runs on the next frame, outside the physics
   step. Parts already activated, without activation support or with stage activation type None are skipped (same
   filter as the game's `ActivateStage`). The value is echoed in `UltimoLoteAplicado`; the number of activated parts
