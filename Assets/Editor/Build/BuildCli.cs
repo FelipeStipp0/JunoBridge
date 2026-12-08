@@ -103,7 +103,7 @@ namespace JunoControl2Ponte.Build
             SetString(so, "_author", ModAuthor);
             SetString(so, "_description", "UDP telemetry and command bridge for an external controller (JC2P v14).");
             SetInt(so, "_versionMajor", 1);
-            SetInt(so, "_versionMinor", 0);
+            SetInt(so, "_versionMinor", 1);
             // The bridge DLL only.
             var asm = so.FindProperty("_assemblies") ?? throw new Exception("ModData field not found: _assemblies");
             asm.arraySize = 1;
