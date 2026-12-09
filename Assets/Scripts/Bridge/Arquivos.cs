@@ -250,25 +250,52 @@ namespace JunoBridge
             }
         }
 
+        // Full XML of the vehicle, generated once: every stage change is derived from it on a background thread.
+        private volatile PodaDoCraft _poda;
+        private ICraftScript _craftBase;
+
         /// <summary>
-        /// XML of the flying craft (CraftData.GenerateXml). Positions come out relative to the transform passed in:
-        /// it uses a frame with +Y toward the nose (the editor convention), or a rocket in flight lies on its side in the XML.
-        /// Only GenerateXml reads the game and stays in the physics step; text, UTF-8 and gzip run on a background thread
-        /// (a 2178-part Vulcan: 170 ms of GenerateXml plus 50 ms of text and gzip that froze the screen).
+        /// XML of the flying craft. Positions are relative to a frame with +Y toward the nose (the editor convention),
+        /// or a rocket in flight lies on its side in the XML.
+        /// CraftData.GenerateXml costs 170 to 270 ms in the physics step on a 2000 to 2800 part rocket, so it runs once
+        /// per vehicle. On stage changes the physics step only takes a snapshot (pose of each part, activation,
+        /// damage, connections, bodies; under 2 ms) and a background thread builds the current XML from the base one:
+        /// parts and connections that no longer exist are dropped, and every remaining part gets its current pose,
+        /// articulated or not. New parts or connections (docking), a changed command pod, a broken rigid body or
+        /// another vehicle: GenerateXml again.
         /// </summary>
         public void EnviarCraft(ICraftScript craft)
         {
             Transform cg = craft.CenterOfMass;
+            Vector3 refPos = craft.Transform.position;
+            Quaternion refRot = Quaternion.LookRotation(-cg.up, cg.forward);
+            var retrato = RetratoDoCraft.Tirar(craft, refPos, refRot);
+            uint id = _proximoId++;
+
+            var poda = _poda;
+            if (poda != null && retrato != null && ReferenceEquals(_craftBase, craft) && poda.Cobre(retrato))
+            {
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try { Enfileirar("craft", id, Encoding.UTF8.GetBytes(poda.Gerar(retrato).ToString())); }
+                    catch (Exception ex) { Debug.LogWarning("Juno Bridge: craft XML (from base) failed: " + ex.GetType().Name + ": " + ex.Message); }
+                });
+                return;
+            }
+
             var referencia = new GameObject("JunoBridge_ReferenciaCraft");
             try
             {
-                referencia.transform.SetPositionAndRotation(craft.Transform.position, Quaternion.LookRotation(-cg.up, cg.forward));
+                referencia.transform.SetPositionAndRotation(refPos, refRot);
                 var xml = craft.Data.GenerateXml(referencia.transform, false, false);
-                uint id = _proximoId++;
+                _poda = null;
+                _craftBase = craft;
                 System.Threading.Tasks.Task.Run(() =>
                 {
                     try { Enfileirar("craft", id, Encoding.UTF8.GetBytes(xml.ToString())); }
                     catch (Exception ex) { Debug.LogWarning("Juno Bridge: craft XML failed: " + ex.GetType().Name + ": " + ex.Message); }
+                    try { if (retrato != null && ReferenceEquals(_craftBase, craft)) _poda = new PodaDoCraft(xml, retrato); }
+                    catch (Exception ex) { Debug.LogWarning("Juno Bridge: craft base failed: " + ex.GetType().Name + ": " + ex.Message); }
                 });
             }
             finally
