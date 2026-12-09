@@ -272,11 +272,19 @@ namespace JunoBridge
         /// <summary>Craft: at flight start, on every staging and on request. Planet: on request, sampled in batches.</summary>
         private void ArquivosPasso(ICraftNode craft)
         {
+            // With no controller nobody receives the files: generate nothing (the craft XML froze the game ~200 ms
+            // on a large rocket at every staging, liftoff included). When a controller connects, everything goes out again.
+            if (Canal.Cliente == null)
+            {
+                _craftEnviado = null;
+                return;
+            }
             ICraftScript cs = craft.CraftScript;
             var pod = cs.ActiveCommandPod;
             int estagio = pod != null ? pod.CurrentStage : 0;
             if (_pedidoCraft || !ReferenceEquals(_craftEnviado, cs) || estagio != _estagioEnviado)
             {
+                var relogio = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
                     // Before the craft file: the vehicle view is built when the craft arrives and uses the real engine size.
@@ -303,6 +311,7 @@ namespace JunoBridge
                 {
                     Debug.LogWarning("Juno Bridge: decoupler impulse failed: " + ex.GetType().Name + ": " + ex.Message);
                 }
+                Debug.Log("Juno Bridge: stage " + estagio + " craft exported in " + relogio.Elapsed.TotalMilliseconds.ToString("F0") + " ms (" + cs.Data.Assembly.Parts.Count + " parts).");
                 _craftEnviado = cs;
                 _estagioEnviado = estagio;
                 _pedidoCraft = false;

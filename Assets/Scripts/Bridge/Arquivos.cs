@@ -14,10 +14,13 @@ namespace JunoBridge
     public class FilaDeArquivos
     {
         private const int PacotesPorPasso = 10;   // ~500 packets/s: a larger burst loses packets on the network
-        private readonly Queue<byte[]> _fila = new Queue<byte[]>();
+        // Concurrent: the craft XML is queued from a background thread (EnviarCraft).
+        private readonly System.Collections.Concurrent.ConcurrentQueue<byte[]> _fila = new System.Collections.Concurrent.ConcurrentQueue<byte[]>();
         private uint _proximoId = (uint)Environment.TickCount;
 
-        public void Enfileirar(string nome, byte[] bruto)
+        public void Enfileirar(string nome, byte[] bruto) => Enfileirar(nome, _proximoId++, bruto);
+
+        private void Enfileirar(string nome, uint id, byte[] bruto)
         {
             byte[] gz;
             using (var m = new MemoryStream())
@@ -25,12 +28,12 @@ namespace JunoBridge
                 using (var z = new GZipStream(m, CompressionMode.Compress, true)) z.Write(bruto, 0, bruto.Length);
                 gz = m.ToArray();
             }
-            foreach (var p in Pacote.Fatiar(nome, _proximoId++, gz)) _fila.Enqueue(p);
+            foreach (var p in Pacote.Fatiar(nome, id, gz)) _fila.Enqueue(p);
         }
 
         public void Passo()
         {
-            for (int i = 0; i < PacotesPorPasso && _fila.Count > 0; i++) Canal.Enviar(_fila.Dequeue());
+            for (int i = 0; i < PacotesPorPasso && _fila.TryDequeue(out var p); i++) Canal.Enviar(p);
         }
 
         /// <summary>Mass of each craft part (id i32, mass f32), so guidance can estimate stage mass.</summary>
@@ -250,6 +253,8 @@ namespace JunoBridge
         /// <summary>
         /// XML of the flying craft (CraftData.GenerateXml). Positions come out relative to the transform passed in:
         /// it uses a frame with +Y toward the nose (the editor convention), or a rocket in flight lies on its side in the XML.
+        /// Only GenerateXml reads the game and stays in the physics step; text, UTF-8 and gzip run on a background thread
+        /// (a 2178-part Vulcan: 170 ms of GenerateXml plus 50 ms of text and gzip that froze the screen).
         /// </summary>
         public void EnviarCraft(ICraftScript craft)
         {
@@ -259,7 +264,12 @@ namespace JunoBridge
             {
                 referencia.transform.SetPositionAndRotation(craft.Transform.position, Quaternion.LookRotation(-cg.up, cg.forward));
                 var xml = craft.Data.GenerateXml(referencia.transform, false, false);
-                Enfileirar("craft", Encoding.UTF8.GetBytes(xml.ToString()));
+                uint id = _proximoId++;
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try { Enfileirar("craft", id, Encoding.UTF8.GetBytes(xml.ToString())); }
+                    catch (Exception ex) { Debug.LogWarning("Juno Bridge: craft XML failed: " + ex.GetType().Name + ": " + ex.Message); }
+                });
             }
             finally
             {
