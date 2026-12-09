@@ -31,6 +31,20 @@ namespace JunoBridge
             foreach (var p in Pacote.Fatiar(nome, id, gz)) _fila.Enqueue(p);
         }
 
+        // Gzip and chunking of the periodic files run off the physics step, one at a time and in send order.
+        private System.Threading.Tasks.Task _fundo = System.Threading.Tasks.Task.CompletedTask;
+
+        /// <summary>The bytes were already read from the game on the main thread; the gzip goes to the background thread.</summary>
+        private void EnfileirarEmFundo(string nome, byte[] bruto)
+        {
+            uint id = _proximoId++;
+            _fundo = _fundo.ContinueWith(_ =>
+            {
+                try { Enfileirar(nome, id, bruto); }
+                catch (Exception ex) { Debug.LogWarning("Juno Bridge: file " + nome + " failed: " + ex.GetType().Name + ": " + ex.Message); }
+            }, System.Threading.Tasks.TaskScheduler.Default);
+        }
+
         public void Passo()
         {
             for (int i = 0; i < PacotesPorPasso && _fila.TryDequeue(out var p); i++) Canal.Enviar(p);
@@ -46,7 +60,7 @@ namespace JunoBridge
                 w.Write(partes.Count);
                 foreach (var p in partes) { w.Write(p.Id); w.Write(p.Mass); }
                 w.Flush();
-                Enfileirar("massas", m.ToArray());
+                EnfileirarEmFundo("massas", m.ToArray());
             }
         }
 
@@ -171,6 +185,10 @@ namespace JunoBridge
             return false;
         }
 
+        private readonly List<Assets.Scripts.Craft.Parts.Modifiers.ReactionControlNozzleScript> _bicosRcs = new List<Assets.Scripts.Craft.Parts.Modifiers.ReactionControlNozzleScript>();
+        private ICraftScript _bicosDe;
+        private int _bicosPecas = -1;
+
         /// <summary>
         /// Telemetry of each RCS nozzle (the game's ReactionControlNozzleScript): id, multidirectional, active, Power
         /// and current thrust in real N (the game uses scaled N), nozzle throttle (what the game computed from the
@@ -178,8 +196,16 @@ namespace JunoBridge
         /// </summary>
         public void EnviarRcs(ICraftScript craft, Func<int, float> aplicadoPorNos = null)
         {
-            var bicos = new List<Assets.Scripts.Craft.Parts.Modifiers.ReactionControlNozzleScript>();
-            craft.GetComponentsInCraft(bicos);
+            // The component search walks the whole vehicle: redo it only when the vehicle changes.
+            int pecas = craft.Data.Assembly.Parts.Count;
+            if (!ReferenceEquals(_bicosDe, craft) || pecas != _bicosPecas || _bicosRcs.Exists(b => b == null))
+            {
+                _bicosRcs.Clear();
+                craft.GetComponentsInCraft(_bicosRcs);
+                _bicosDe = craft;
+                _bicosPecas = pecas;
+            }
+            var bicos = _bicosRcs;
             Transform cg = craft.CenterOfMass;
             using (var m = new MemoryStream(64 * bicos.Count + 4))
             using (var w = new BinaryWriter(m))
@@ -202,7 +228,7 @@ namespace JunoBridge
                     w.Write(up.x); w.Write(up.y); w.Write(up.z);
                 }
                 w.Flush();
-                Enfileirar("rcs", m.ToArray());
+                EnfileirarEmFundo("rcs", m.ToArray());
             }
         }
 

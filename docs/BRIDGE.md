@@ -12,12 +12,15 @@ in the code (Portuguese); each table explains them in English.
 On every physics step of the flight scene:
 
 1. reads the received packets (Ola, Comando, Mensagem);
-2. sends the vehicle's pending files (craft XML, masses, RCS, planet map...);
+2. sends the vehicle's pending files (craft XML, planet map...);
 3. sends Motores and Tanques when the engine set changes, and every 25 steps;
 4. applies the last received Comando to the player vehicle's controls;
 5. publishes the vehicle Estado.
 
-Outside the physics step (every frame): camera switching, physics distance, camera shake and batch part activation.
+Outside the physics step (every frame): masses and RCS files, camera switching, physics distance, camera shake and batch
+part activation. Masses and RCS only read the game, so they run per frame: physics warp does not multiply their cost,
+and they do not slow the simulation down. Their gzip runs on a background thread. The craft XML is generated once per
+vehicle; on stage changes the physics step only takes a snapshot of the parts and a background thread builds the XML.
 
 ## 2. What the bridge does not do
 
@@ -394,8 +397,8 @@ Content after gzip, all little-endian.
 | `motores` | with `craft`, before it | i32 n; per engine: i32 id, 6 × f32 xmin, xmax, ymin, ymax, zmin, zmax in m, mesh bounds in part axes, no plume |
 | `separadores` | with `craft` | i32 n; per decoupler: i32 id (−1 disconnected), i32 joints, 3 × f32 impulse in game-scaled N·s, body axes |
 | `desempenho` | with `craft` | bool has parameters; i32 n; per engine: i32 id (−1 disconnected), bool solid, bool altitude compensating, f32 ThrustOverride, f64 ṁ·Ve (N), f64 exit pressure (Pa), f64 exit area (m²), f32 max mass flow (kg/s), f32 fuel (kg), i32 nc (0 or 41), nc × f32 solid thrust curve from 0 to 1 of the burn |
-| `massas` | every 2 s of game time | i32 n; per part: i32 id, f32 mass (`PartData.Mass`, game scale) |
-| `rcs` | every 0.1 s of game time | i32 n; per nozzle: i32 id (−1 disconnected), bool multidirectional, bool active, f32 power (real N), f32 current thrust (real N), f32 throttle, 3 × f32 position (m, body axes), 3 × f32 part "up" axis (body axes; the jet leaves along −up) |
+| `massas` | every 2 s of game time, at most once per frame; not while paused or on rails | i32 n; per part: i32 id, f32 mass (`PartData.Mass`, game scale) |
+| `rcs` | every 0.1 s of game time, at most once per frame; not while paused or on rails | i32 n; per nozzle: i32 id (−1 disconnected), bool multidirectional, bool active, f32 power (real N), f32 current thrust (real N), f32 throttle, 3 × f32 position (m, body axes), 3 × f32 part "up" axis (body axes; the jet leaves along −up) |
 | `atmosfera` | `planeta` request | f64 step (500 m), i32 n; n × (f64 pressure Pa, f64 density kg/m³) from 0 m to the top of the atmosphere |
 | `planeta` | `planeta` request, sampled in batches of 2400 cells per step | u16 width (360), u16 height (180), f32 sea level (m), u8 has water, f64 radius (m); then width × height × i16, meters above sea level; rows from +89.5° to −89.5°, columns from −179.5° to +179.5° (center of each 1° cell) |
 

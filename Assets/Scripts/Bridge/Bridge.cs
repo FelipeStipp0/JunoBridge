@@ -323,17 +323,6 @@ namespace JunoBridge
                 _mapa.Iniciar(craft.Parent);
                 _pedidoPlaneta = false;
             }
-            if (Time.time >= _proximaMassa)
-            {
-                _proximaMassa = Time.time + 2f;
-                _arquivos.EnviarMassas(cs);
-            }
-            if (Time.time >= _proximoRcs)
-            {
-                _proximoRcs = Time.time + 0.1f;
-                try { _arquivos.EnviarRcs(cs, _bicos.Aplicado); }
-                catch (Exception ex) { if (!_avisouRcs) { _avisouRcs = true; Debug.LogWarning("Juno Bridge: RCS telemetry failed: " + ex.GetType().Name + ": " + ex.Message); } }
-            }
             byte[] mapa = _mapa.Passo();
             if (mapa != null) _arquivos.Enfileirar("planeta", mapa);
             _arquivos.Passo();
@@ -469,6 +458,34 @@ namespace JunoBridge
             _estado.AtrasoComando = unchecked((int)(_seq - c.SeqEstado));
         }
 
+        /// <summary>
+        /// Masses and RCS files. They only read the game, so they run per rendered frame and not per physics step: at most
+        /// one of each per frame, so physics warp does not multiply their cost (in the physics step, work that does not
+        /// fit the step slows the whole simulation down). The schedule stays in game time. Paused or on rails: none.
+        /// </summary>
+        /// <summary>Next send on a fixed schedule (no per-frame drift); restarts from now after a long gap.</summary>
+        private static float Proximo(float anterior, float intervalo) =>
+            Time.time - anterior > intervalo ? Time.time + intervalo : anterior + intervalo;
+
+        private void ArquivosPeriodicos(ICraftNode craft)
+        {
+            if (Canal.Cliente == null || craft == null || craft.CraftScript == null) return;
+            var tempo = Game.Instance.FlightScene?.TimeManager;
+            if (tempo == null || tempo.Paused || (tempo.CurrentMode != null && tempo.CurrentMode.WarpMode)) return;
+            ICraftScript cs = craft.CraftScript;
+            if (Time.time >= _proximaMassa)
+            {
+                _proximaMassa = Proximo(_proximaMassa, 2f);
+                _arquivos.EnviarMassas(cs);
+            }
+            if (Time.time >= _proximoRcs)
+            {
+                _proximoRcs = Proximo(_proximoRcs, 0.1f);
+                try { _arquivos.EnviarRcs(cs, _bicos.Aplicado); }
+                catch (Exception ex) { if (!_avisouRcs) { _avisouRcs = true; Debug.LogWarning("Juno Bridge: RCS telemetry failed: " + ex.GetType().Name + ": " + ex.Message); } }
+            }
+        }
+
         /// <summary>Runs the pending batch outside the physics step. Same filter as CommandPodScript.ActivateStage.</summary>
         public void FlightUpdate(in FlightFrameData frame)
         {
@@ -495,6 +512,8 @@ namespace JunoBridge
             }
             catch (Exception ex) { Debug.LogException(ex); }
 
+            try { ArquivosPeriodicos(frame.FlightScene.CraftNode); }
+            catch (Exception ex) { Debug.LogWarning("Juno Bridge: periodic files failed: " + ex.GetType().Name + ": " + ex.Message); }
             try { Fisica.Aplicar(_distanciaPedida); }
             catch (Exception ex) { Debug.LogException(ex); }
             try { Cameras.Aplicar(_cameraPedida); }
