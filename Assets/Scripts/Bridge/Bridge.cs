@@ -12,13 +12,14 @@ namespace JunoBridge
 
     /// <summary>
     /// Compatibility layer between the game and the external controller.
-    /// On every physics step it publishes the player craft's state and applies the controller's latest command.
+    /// It applies the controller's latest command on every physics step and publishes state at a configurable interval.
     /// It makes no flight decisions. If the controller stops answering, it releases attitude and limits and says so.
     /// </summary>
     public class Bridge : MonoBehaviour, IFlightFixedUpdate, IFlightUpdate
     {
         private const int PassosSemComandoMaximo = 8;        // ~160 ms at 50 Hz
-        private const int IntervaloMotores = 25;             // steps
+        private uint _physicsStep;
+        private uint _warpFrame;
 
         private readonly LeitorDeMotores _leitor = new LeitorDeMotores();
         private readonly LeitorDeTanques _tanques = new LeitorDeTanques();
@@ -48,9 +49,7 @@ namespace JunoBridge
         private ICraftScript _craftEnviado;
         private int _estagioEnviado = -1;
         private bool _pedidoCraft, _pedidoPlaneta;
-        private float _proximoRcs;
         private bool _avisouRcs;
-        private float _proximaMassa;
         private uint _ultimoLote;
         private List<int> _acionarPendente;
         private int _cameraPedida;                           // last camera requested by the controller (0 = none)
@@ -97,14 +96,14 @@ namespace JunoBridge
                 "Names below are what the C# code uses. jc2p.py accepts that name and an English alias for the same value.",
                 "",
                 "Packets the bridge sends",
-                "2 Estado — vehicle state, every physics step",
-                "3 Motores — engines, when the set changes and every 25 steps",
+                "2 Estado — vehicle state, configurable interval (stateUpdateIntervalSteps)",
+                "3 Motores — engines, when the set changes and at engineUpdateIntervalSteps",
                 "5 Mensagem — text. Resposta (2) is the bridge answering. Aviso (0) is not sent.",
                 "6 Arquivo — one gzip chunk of a file",
                 "7 Tanques — fuel sources, right after each Motores, version 10 or newer",
                 "",
                 "Estado",
-                "Seq — counter, from 1 in each flight",
+                "Seq — update counter, from 1 in each flight; configured intervals may cause gaps",
                 "TempoJogo — game time, seconds",
                 "Dt — physics step, seconds",
                 "Flags — bits: Pausado 1 (paused), Acelerado 2 (time warp), NoSolo 4 (on the ground), ComandoExterno 8 (your command was applied)",
@@ -169,8 +168,8 @@ namespace JunoBridge
                 "Nome motores — each engine's mesh bounds, meters",
                 "Nome separadores — decoupler impulse",
                 "Nome desempenho — thrust model per engine",
-                "Nome massas — part id and mass, every 2 s",
-                "Nome rcs — each nozzle, every 0.1 s",
+                "Nome massas — part id and mass, at massUpdateIntervalSteps",
+                "Nome rcs — each nozzle, at rcsUpdateIntervalSteps",
                 "Nome atmosfera — pressure and density table. Ask with planeta",
                 "Nome planeta — height map. Ask with planeta",
                 "",
@@ -204,9 +203,11 @@ namespace JunoBridge
                 Receber();
                 ICraftNode craft = frame.FlightScene.CraftNode;
                 if (craft == null || craft.CraftScript == null) return;
-                ArquivosPasso(craft);
+                var config = BridgeConfig.Garantir();
+                uint step = _physicsStep++;
+                ArquivosPasso(craft, step, config);
                 bool mudou = _leitor.Atualizar(craft.CraftScript);
-                if (mudou || _seq % IntervaloMotores == 0)
+                if (mudou || step % (uint)config.engineUpdateIntervalSteps == 0)
                 {
                     Canal.Enviar(Pacote.Codificar(_leitor.Motores));
                     if (Pacote.VersaoPar >= 10)
@@ -218,7 +219,8 @@ namespace JunoBridge
                 Aplicar(craft);
                 _craftAtual = craft;
                 _bicos.Passo(craft.CraftScript, (float)frame.DeltaTime);
-                Publicar(craft, frame);
+                if (step % (uint)config.stateUpdateIntervalSteps == 0) Publicar(craft, frame);
+                else ++_seq; // Keep command-lag and release sequence checks in physics steps.
             }
             catch (Exception ex)
             {
@@ -270,7 +272,7 @@ namespace JunoBridge
         }
 
         /// <summary>Craft: at flight start, on every staging and on request. Planet: on request, sampled in batches.</summary>
-        private void ArquivosPasso(ICraftNode craft)
+        private void ArquivosPasso(ICraftNode craft, uint step, BridgeConfig config)
         {
             ICraftScript cs = craft.CraftScript;
             var pod = cs.ActiveCommandPod;
@@ -314,14 +316,12 @@ namespace JunoBridge
                 _mapa.Iniciar(craft.Parent);
                 _pedidoPlaneta = false;
             }
-            if (Time.time >= _proximaMassa)
+            if (step % (uint)config.massUpdateIntervalSteps == 0)
             {
-                _proximaMassa = Time.time + 2f;
                 _arquivos.EnviarMassas(cs);
             }
-            if (Time.time >= _proximoRcs)
+            if (step % (uint)config.rcsUpdateIntervalSteps == 0)
             {
-                _proximoRcs = Time.time + 0.1f;
                 try { _arquivos.EnviarRcs(cs, _bicos.Aplicado); }
                 catch (Exception ex) { if (!_avisouRcs) { _avisouRcs = true; Debug.LogWarning("Juno Bridge: RCS telemetry failed: " + ex.GetType().Name + ": " + ex.Message); } }
             }
@@ -463,25 +463,27 @@ namespace JunoBridge
         /// <summary>Runs the pending batch outside the physics step. Same filter as CommandPodScript.ActivateStage.</summary>
         public void FlightUpdate(in FlightFrameData frame)
         {
-            // In warp the physics step barely runs: state goes out per frame so the controller still sees game
+            // In warp the physics step barely runs: state goes out at the configured frame interval so the controller still sees game
             // time and the orbit, and the warp request stays in force. With no command for 1 real second the bridge
             // leaves warp on its own (a stopped or blind controller must not carry the vehicle past the point).
             try
             {
                 var tempo = Game.Instance.FlightScene?.TimeManager;
                 bool emWarp = tempo?.CurrentMode != null && tempo.CurrentMode.WarpMode;
-                // While paused the physics step also stops: publish per frame (at most 2 per second) so the controller
-                // and the panel can tell pause from a dead bridge.
+                // Physics steps stop during pause and on-rails warp; use real seconds and rendered frames instead.
+                var config = BridgeConfig.Garantir();
                 bool pausado = tempo != null && tempo.Paused;
-                bool publicarPausa = pausado && Time.realtimeSinceStartup - _ultimaPublicacaoPausa >= 0.5f;
+                bool publicarPausa = pausado && Time.realtimeSinceStartup - _ultimaPublicacaoPausa >= config.pausedStateUpdateIntervalSeconds;
                 if (publicarPausa) _ultimaPublicacaoPausa = Time.realtimeSinceStartup;
-                if ((emWarp || publicarPausa) && frame.FlightScene.CraftNode != null && frame.FlightScene.CraftNode.CraftScript != null)
+                bool publishWarp = emWarp && _warpFrame++ % (uint)config.warpStateUpdateIntervalFrames == 0;
+                if (!emWarp) _warpFrame = 0;
+                if ((emWarp || pausado) && frame.FlightScene.CraftNode != null && frame.FlightScene.CraftNode.CraftScript != null)
                 {
                     Receber();
                     if (_comando != null && _comando.Warp > 0) AplicarWarp(_comando.Warp);
                     // Only warp the bridge itself turned on: a player's manual warp with no controller is left as it is.
                     if (_warpNosso && Time.realtimeSinceStartup - _ultimoComandoReal > 1f) { AplicarWarp(1); _falhaWarp = "no controller command for 1 s: back to real time"; }
-                    Publicar(frame.FlightScene.CraftNode, frame);
+                    if (publishWarp || publicarPausa) Publicar(frame.FlightScene.CraftNode, frame);
                 }
             }
             catch (Exception ex) { Debug.LogException(ex); }

@@ -13,9 +13,9 @@ On every physics step of the flight scene:
 
 1. reads the received packets (Ola, Comando, Mensagem);
 2. sends the vehicle's pending files (craft XML, masses, RCS, planet map...);
-3. sends Motores and Tanques when the engine set changes, and every 25 steps;
+3. sends Motores and Tanques when the engine set changes, and at the configured physics-step interval;
 4. applies the last received Comando to the player vehicle's controls;
-5. publishes the vehicle Estado.
+5. publishes the vehicle Estado at the configured physics-step interval.
 
 Outside the physics step (every frame): camera switching, physics distance, camera shake and batch part activation.
 
@@ -65,11 +65,21 @@ File: `(game data)/UserData/JunoBridge/config.json`
 - Missing file: the bridge uses the default and writes the file with it, as a template.
 - Unreadable file: the bridge uses the default, writes the cause to `Player.log` and shows it in the first flight
   scene. `jc_bridge` shows the cause as well.
-- Single field:
+- Fields:
 
 | Field | Type | Default | Use |
 |---|---|---|---|
 | `networks` | list of `"a.b.c.d/n"` strings | `[]` | IPv4 networks the bridge accepts packets from, in addition to loopback and Tailscale |
+| `stateUpdateIntervalSteps` | integer | `10` | Physics steps between Estado sends |
+| `engineUpdateIntervalSteps` | integer | `10` | Physics steps between Motores and Tanques sends; engine set changes still trigger an immediate send |
+| `massUpdateIntervalSteps` | integer | `10` | Physics steps between masses file submissions |
+| `rcsUpdateIntervalSteps` | integer | `10` | Physics steps between RCS file submissions |
+| `warpStateUpdateIntervalFrames` | integer | `1` | Rendered frames between Estado sends in on-rails warp |
+| `pausedStateUpdateIntervalSeconds` | positive number | `0.5` | Real seconds between Estado sends while paused |
+
+Integer intervals are clamped to at least 1. Invalid non-positive or non-finite pause intervals use the default. Missing keys use their defaults. Existing readable configuration files with missing or invalid settings are rewritten with the complete normalized configuration; valid supported values and the legacy network fallback are preserved. The previous file is kept as `config.json.bak` when migration succeeds. Unknown keys are not included in the rewritten file. A failed migration write keeps the loaded settings in memory and reports a warning. At 50 physics steps/s, 10 steps means 5 Hz. File intervals schedule files for the existing chunk queue, not guaranteed delivery times. Increasing rates may overload that queue or the network.
+
+**Controller compatibility:** the command watchdog remains 8 physics steps. Controllers that only send commands in response to Estado must set `stateUpdateIntervalSteps` to 1 (the previous behavior), or send independent command heartbeats often enough to avoid losing control. The receive and command-application loops are not throttled by telemetry settings.
 
 The old key `redes` is still read when `networks` is missing or empty.
 
@@ -77,7 +87,13 @@ Example to accept a controller on another machine of the local network:
 
 ```
 {
-    "networks": ["192.168.1.0/24"]
+    "networks": ["192.168.1.0/24"],
+    "stateUpdateIntervalSteps": 10,
+    "engineUpdateIntervalSteps": 10,
+    "massUpdateIntervalSteps": 10,
+    "rcsUpdateIntervalSteps": 10,
+    "warpStateUpdateIntervalFrames": 1,
+    "pausedStateUpdateIntervalSeconds": 0.5
 }
 ```
 
@@ -190,8 +206,8 @@ Comando; v12 camera in Comando; v13 physics distance in Comando; v14 UTC clock i
 | Type | Name | Direction | When |
 |---|---|---|---|
 | 1 | Ola (hello) | controller to bridge | announces the reply address |
-| 2 | Estado (state) | bridge to controller | every physics step in flight; pause and warp in 7.11 |
-| 3 | Motores (engines) | bridge to controller | engine set changed, and every 25 steps |
+| 2 | Estado (state) | bridge to controller | configured physics-step interval in flight; pause and warp in 7.11 |
+| 3 | Motores (engines) | bridge to controller | engine set changed, and configured physics-step interval |
 | 4 | Comando (command) | controller to bridge | every step while in control |
 | 5 | Mensagem (message) | both | text |
 | 6 | Arquivo (file) | bridge to controller | gzip file chunks |
@@ -219,7 +235,7 @@ Reference frames:
 
 | Order | Field | Type | Unit and meaning | Version |
 |---|---|---|---|---|
-| 1 | Seq | u32 | state counter, starts at 1 in each flight scene | 7 |
+| 1 | Seq | u32 | update counter, starts at 1 in each flight scene; intentional gaps when state publication is throttled | 7 |
 | 2 | TempoJogo | f64 | s, game time (`FlightState.Time`) | 7 |
 | 3 | Dt | f32 | s, physics step of this state | 7 |
 | 4 | Flags | u8 | FlagsEstado, see 6.7 | 7 |
@@ -248,7 +264,7 @@ Reference frames:
 | 27 | PlanetaRaio | f64 | m, planet radius | 7 |
 | 28 | AtmosferaAltura | f64 | m, atmosphere height; 0 without a physical atmosphere | 7 |
 | 29 | PlanetaRotacao | f64 | rad/s, planet rotation rate | 7 |
-| 30 | AtrasoComando | i32 | steps between the state used by the active Comando and the last published one; −1 without a command | 7 |
+| 30 | AtrasoComando | i32 | update steps between the state used by the active Comando and the current bridge step; −1 without a command | 7 |
 | 31 | UltimoEstagioAplicado | u32 | last `PedidoEstagio` consumed; echoed after deferred staging in FlightUpdate (see 7.6) | 7 |
 | 32 | UltimoLoteAplicado | u32 | last `LoteAtivacao` accepted | 7 |
 | 33 | Latitude | f64 | degrees, game convention (`GetSurfaceCoordinates`) | 7 |
@@ -298,8 +314,8 @@ Size with header: v7 371 bytes; v8 to v13 381 + n; v14 389 + n, where n is the U
 | 17 | CombustivelRestante | f32 | kg left in the engine's fuel source | 7 |
 | 18 | Fonte | i32 | fuel source id (matches Tanques); −1 without a source | 10 |
 
-Sent when the set signature (ids and active state) changes, and when `Seq % 25 == 0` (counted before the step's
-Estado).
+Sent when the set signature (ids and active state) changes, and at `engineUpdateIntervalSteps` physics steps.
+The periodic schedule is independent of Estado publication.
 
 ### 6.9 Tanques (type 7, v10), bridge to controller
 
@@ -394,8 +410,8 @@ Content after gzip, all little-endian.
 | `motores` | with `craft`, before it | i32 n; per engine: i32 id, 6 × f32 xmin, xmax, ymin, ymax, zmin, zmax in m, mesh bounds in part axes, no plume |
 | `separadores` | with `craft` | i32 n; per decoupler: i32 id (−1 disconnected), i32 joints, 3 × f32 impulse in game-scaled N·s, body axes |
 | `desempenho` | with `craft` | bool has parameters; i32 n; per engine: i32 id (−1 disconnected), bool solid, bool altitude compensating, f32 ThrustOverride, f64 ṁ·Ve (N), f64 exit pressure (Pa), f64 exit area (m²), f32 max mass flow (kg/s), f32 fuel (kg), i32 nc (0 or 41), nc × f32 solid thrust curve from 0 to 1 of the burn |
-| `massas` | every 2 s of game time | i32 n; per part: i32 id, f32 mass (`PartData.Mass`, game scale) |
-| `rcs` | every 0.1 s of game time | i32 n; per nozzle: i32 id (−1 disconnected), bool multidirectional, bool active, f32 power (real N), f32 current thrust (real N), f32 throttle, 3 × f32 position (m, body axes), 3 × f32 part "up" axis (body axes; the jet leaves along −up) |
+| `massas` | every `massUpdateIntervalSteps` physics steps | i32 n; per part: i32 id, f32 mass (`PartData.Mass`, game scale) |
+| `rcs` | every `rcsUpdateIntervalSteps` physics steps | i32 n; per nozzle: i32 id (−1 disconnected), bool multidirectional, bool active, f32 power (real N), f32 current thrust (real N), f32 throttle, 3 × f32 position (m, body axes), 3 × f32 part "up" axis (body axes; the jet leaves along −up) |
 | `atmosfera` | `planeta` request | f64 step (500 m), i32 n; n × (f64 pressure Pa, f64 density kg/m³) from 0 m to the top of the atmosphere |
 | `planeta` | `planeta` request, sampled in batches of 2400 cells per step | u16 width (360), u16 height (180), f32 sea level (m), u8 has water, f64 radius (m); then width × height × i16, meters above sea level; rows from +89.5° to −89.5°, columns from −179.5° to +179.5° (center of each 1° cell) |
 
@@ -508,8 +524,9 @@ vehicle, once per vehicle, with a notice on screen. Destruir goes through even w
 
 ### 7.11 Pause and warp
 
-While paused or in warp the physics step barely runs. In those cases the bridge publishes Estado per frame (at most
-2 per real second while paused), reads packets and keeps the requested warp.
+While paused or in warp the physics step barely runs. In those cases the bridge publishes Estado at
+`warpStateUpdateIntervalFrames` rendered frames or `pausedStateUpdateIntervalSeconds` real seconds, respectively.
+It reads packets and maintains the requested warp independently of the state publication interval.
 
 ## 8. Python example client
 
