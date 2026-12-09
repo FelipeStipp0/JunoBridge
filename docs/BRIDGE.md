@@ -70,7 +70,7 @@ File: `(game data)/UserData/JunoBridge/config.json`
 | Field | Type | Default | Use |
 |---|---|---|---|
 | `networks` | list of `"a.b.c.d/n"` strings | `[]` | IPv4 networks the bridge accepts packets from, in addition to loopback and Tailscale |
-| `stateUpdateIntervalSteps` | integer | `10` | Physics steps between Estado sends |
+| `stateUpdateIntervalSteps` | integer | `1` | Physics steps between Estado sends (default preserves the original per-step behavior) |
 | `engineUpdateIntervalSteps` | integer | `10` | Physics steps between Motores and Tanques sends; engine set changes still trigger an immediate send |
 | `massUpdateIntervalSteps` | integer | `10` | Physics steps between masses file submissions |
 | `rcsUpdateIntervalSteps` | integer | `10` | Physics steps between RCS file submissions |
@@ -79,7 +79,7 @@ File: `(game data)/UserData/JunoBridge/config.json`
 
 Integer intervals are clamped to at least 1. Invalid non-positive or non-finite pause intervals use the default. Missing keys use their defaults. Existing readable configuration files with missing or invalid settings are rewritten with the complete normalized configuration; valid supported values and the legacy network fallback are preserved. The previous file is kept as `config.json.bak` when migration succeeds. Unknown keys are not included in the rewritten file. A failed migration write keeps the loaded settings in memory and reports a warning. At 50 physics steps/s, 10 steps means 5 Hz. File intervals schedule files for the existing chunk queue, not guaranteed delivery times. Increasing rates may overload that queue or the network.
 
-**Controller compatibility:** the command watchdog remains 8 physics steps. Controllers that only send commands in response to Estado must set `stateUpdateIntervalSteps` to 1 (the previous behavior), or send independent command heartbeats often enough to avoid losing control. The receive and command-application loops are not throttled by telemetry settings.
+**Controller compatibility:** the default `stateUpdateIntervalSteps` is 1, preserving the original per-step state publication. The command watchdog remains 8 physics steps. Controllers that only send commands in response to Estado should retain the default; larger intervals may degrade closed-loop control and intervals exceeding the watchdog can cause control release unless independent command heartbeats are sent sufficiently often. Existing explicit values are preserved during migration: users who already saved a larger state interval must edit it to 1 and restart the game if their controller requires per-step updates. The receive and command-application loops are not throttled by telemetry settings.
 
 The old key `redes` is still read when `networks` is missing or empty.
 
@@ -88,7 +88,7 @@ Example to accept a controller on another machine of the local network:
 ```
 {
     "networks": ["192.168.1.0/24"],
-    "stateUpdateIntervalSteps": 10,
+    "stateUpdateIntervalSteps": 1,
     "engineUpdateIntervalSteps": 10,
     "massUpdateIntervalSteps": 10,
     "rcsUpdateIntervalSteps": 10,

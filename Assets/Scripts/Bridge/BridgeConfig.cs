@@ -22,7 +22,7 @@ namespace JunoBridge
         public string[] networks = new string[0];
 
         // Periodic telemetry intervals. One step/frame sends at every update.
-        public int stateUpdateIntervalSteps = 10;
+        public int stateUpdateIntervalSteps = 1;
         public int engineUpdateIntervalSteps = 10;
         public int massUpdateIntervalSteps = 10;
         public int rcsUpdateIntervalSteps = 10;
